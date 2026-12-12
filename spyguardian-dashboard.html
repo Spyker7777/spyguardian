@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<title>SpyGuardian ড্যাশবোর্ড</title>
+<meta name="claude:search" content="SpyGuardian parental monitoring dashboard. Shows a child's phone app usage times and last-seen status, pulled live from Firebase. Looks like a simple dark/light card list with app names and durations. Also called a usage tracker or screen time dashboard.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root {
+  box-sizing: border-box;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --text: #1a1d23;
+  --muted: #6b7280;
+  --border: #e5e7eb;
+  --accent: #2563eb;
+  --accent-bg: #eef2ff;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1115;
+    --surface: #1a1d23;
+    --text: #e8eaed;
+    --muted: #9aa0a6;
+    --border: #2a2d34;
+    --accent: #60a5fa;
+    --accent-bg: #1e2a44;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1115;
+  --surface: #1a1d23;
+  --text: #e8eaed;
+  --muted: #9aa0a6;
+  --border: #2a2d34;
+  --accent: #60a5fa;
+  --accent-bg: #1e2a44;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  z-index: 10;
+}
+header {
+  position: sticky;
+  top: env(safe-area-inset-top, 0px);
+  background: var(--bg);
+  padding: 20px 16px 10px;
+  z-index: 5;
+}
+header h1 {
+  font-size: 1.3rem;
+  margin: 0 0 2px;
+}
+header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+main {
+  padding: 8px 16px 32px;
+  max-width: 480px;
+  margin: 0 auto;
+}
+.device-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+.device-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+}
+.device-head .name {
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.device-head .seen {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  margin-right: 5px;
+}
+.dot.offline { background: #9ca3af; }
+.app-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 0;
+  border-top: 1px solid var(--border);
+  font-size: 0.88rem;
+}
+.app-row:first-of-type { border-top: none; }
+.app-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 65%;
+}
+.app-time {
+  color: var(--accent);
+  background: var(--accent-bg);
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.empty, .loading, .error {
+  text-align: center;
+  color: var(--muted);
+  padding: 60px 20px;
+  font-size: 0.9rem;
+}
+.error { color: #ef4444; }
+.total-line {
+  font-size: 0.78rem;
+  color: var(--muted);
+  margin-top: 10px;
+  text-align: right;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🛡️ SpyGuardian</h1>
+  <p>ফোনের অ্যাপ ব্যবহারের তথ্য — লাইভ</p>
+</header>
+
+<main id="app">
+  <div class="loading">লোড হচ্ছে...</div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-database-compat.js"></script>
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyDHF1whiIhEs69dAT1tMbPEwKxqyLpe2VY",
+  authDomain: "spyker1stapp.firebaseapp.com",
+  databaseURL: "https://spyker1stapp-default-rtdb.firebaseio.com/",
+  projectId: "spyker1stapp",
+  storageBucket: "spyker1stapp.firebasestorage.app",
+  messagingSenderId: "56271123866",
+  appId: "1:56271123866:web:810450876a9e0df37f7623"
+};
+
+const appEl = document.getElementById('app');
+
+function formatDuration(ms) {
+  const totalMin = Math.round(ms / 60000);
+  if (totalMin < 1) return "< ১ মিনিট";
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  if (h > 0) return `${h} ঘ ${m} মি`;
+  return `${m} মিনিট`;
+}
+
+function formatAgo(ts) {
+  if (!ts) return "কখনো দেখা যায়নি";
+  const diffMs = Date.now() - ts;
+  const diffMin = Math.round(diffMs / 60000);
+  if (diffMin < 1) return "এইমাত্র সক্রিয়";
+  if (diffMin < 60) return `${diffMin} মিনিট আগে`;
+  const diffH = Math.round(diffMin / 60);
+  if (diffH < 24) return `${diffH} ঘণ্টা আগে`;
+  const diffD = Math.round(diffH / 24);
+  return `${diffD} দিন আগে`;
+}
+
+function isOnline(ts) {
+  return ts && (Date.now() - ts) < 20 * 60 * 1000;
+}
+
+function prettyPackage(key) {
+  const name = key.replace(/_/g, ".");
+  const parts = name.split(".");
+  return parts[parts.length - 1] || name;
+}
+
+function render(devicesData) {
+  appEl.innerHTML = "";
+
+  if (!devicesData) {
+    appEl.innerHTML = '<div class="empty">এখনো কোনো ডেটা আসেনি।<br>ফোনে অ্যাপ চালু থাকলে ১৫ মিনিটের মধ্যে তথ্য আসবে।</div>';
+    return;
+  }
+
+  const deviceIds = Object.keys(devicesData);
+
+  deviceIds.forEach(deviceId => {
+    const device = devicesData[deviceId];
+    const lastSeen = device.lastSeen || 0;
+    const usage = device.usage || {};
+    const dates = Object.keys(usage).sort().reverse();
+    const todayKey = dates[0];
+    const todayUsage = todayKey ? usage[todayKey] : {};
+
+    const rows = Object.keys(todayUsage)
+      .map(k => ({ name: prettyPackage(k), ms: todayUsage[k].totalMs || 0 }))
+      .sort((a, b) => b.ms - a.ms);
+
+    const totalMs = rows.reduce((sum, r) => sum + r.ms, 0);
+
+    const card = document.createElement('div');
+    card.className = 'device-card';
+
+    const online = isOnline(lastSeen);
+    card.innerHTML = `
+      <div class="device-head">
+        <span class="name"><span class="dot ${online ? '' : 'offline'}"></span>ফোন</span>
+        <span class="seen">${formatAgo(lastSeen)}</span>
+      </div>
+      ${rows.length === 0
+        ? '<div class="empty" style="padding:20px 0;">আজকের কোনো তথ্য নেই</div>'
+        : rows.map(r => `
+          <div class="app-row">
+            <span class="app-name">${r.name}</span>
+            <span class="app-time">${formatDuration(r.ms)}</span>
+          </div>
+        `).join('')
+      }
+      ${rows.length > 0 ? `<div class="total-line">আজ মোট: ${formatDuration(totalMs)}</div>` : ''}
+    `;
+    appEl.appendChild(card);
+  });
+}
+
+try {
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+  const devicesRef = db.ref('devices');
+
+  devicesRef.on('value', snapshot => {
+    render(snapshot.val());
+  }, error => {
+    appEl.innerHTML = `<div class="error">সংযোগ করতে সমস্যা হয়েছে:<br>${error.message}</div>`;
+  });
+} catch (e) {
+  appEl.innerHTML = `<div class="error">কিছু ভুল হয়েছে:<br>${e.message}</div>`;
+}
+</script>
+
+</body>
+</html>
