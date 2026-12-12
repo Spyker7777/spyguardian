@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "56271123866",
+    "project_id": "spyker1stapp",
+    "storage_bucket": "spyker1stapp.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:56271123866:android:5d84d8149018b3077f7623",
+        "android_client_info": {
+          "package_name": "com.spyguardian.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAspZ_OgY7YYp3-i3Vw9NcjgawxVoXW3SU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
